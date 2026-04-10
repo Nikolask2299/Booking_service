@@ -1,0 +1,629 @@
+basePath: /
+definitions:
+  body.BookingsCreateBody:
+    properties:
+      createConferenceLink:
+        type: boolean
+      slotId:
+        type: string
+    type: object
+  body.DummyLoginBody:
+    properties:
+      role:
+        type: string
+    type: object
+  body.LoginBody:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    type: object
+  body.Pagination:
+    properties:
+      page:
+        description: Текущая страница (начиная с 1)
+        type: integer
+      pageSize:
+        description: Размер страницы
+        type: integer
+      total:
+        description: Общее количество записей
+        type: integer
+    type: object
+  body.RegisterBody:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+      role:
+        type: string
+    type: object
+  body.RoomsCreateBody:
+    properties:
+      capacity:
+        type: integer
+      description:
+        type: string
+      name:
+        type: string
+    type: object
+  errors.ErrorResponse:
+    properties:
+      error:
+        $ref: '#/definitions/errors.ErrorResponseError'
+    type: object
+  errors.ErrorResponseError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  errors.InternalErrorResponse:
+    properties:
+      error:
+        $ref: '#/definitions/errors.InternalErrorResponseError'
+    type: object
+  errors.InternalErrorResponseError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  models.Booking:
+    properties:
+      conferenceLink:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: string
+      slotId:
+        type: string
+      status:
+        type: string
+      userId:
+        type: string
+    type: object
+  models.Room:
+    properties:
+      capacity:
+        type: integer
+      createdAt:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  models.Schedule:
+    properties:
+      daysOfWeek:
+        description: 1=Пн .. 7=Вс, дни доступности. Каждое значение должно быть в
+          диапазоне 1–7.
+        items:
+          type: integer
+        type: array
+      endTime:
+        description: Время окончания (HH:MM) в рамках дня. Интерпретируется как UTC.
+        type: string
+      id:
+        type: string
+      roomId:
+        type: string
+      startTime:
+        description: Время начала (HH:MM) в рамках дня. Интерпретируется как UTC.
+        type: string
+    type: object
+  models.Slot:
+    properties:
+      end:
+        description: Время окончания слота в UTC (ISO 8601, например 2024-06-10T09:30:00Z)
+        type: string
+      id:
+        type: string
+      roomId:
+        type: string
+      start:
+        description: Время начала слота в UTC (ISO 8601, например 2024-06-10T09:00:00Z)
+        type: string
+    type: object
+  models.Token:
+    properties:
+      token:
+        description: JWT для заголовка Authorization Bearer
+        type: string
+    type: object
+  models.User:
+    properties:
+      createdAt:
+        type: string
+      email:
+        type: string
+      id:
+        type: string
+      role:
+        type: string
+    type: object
+  response.InlineResponse200:
+    properties:
+      rooms:
+        items:
+          $ref: '#/definitions/models.Room'
+        type: array
+    type: object
+  response.InlineResponse2001:
+    properties:
+      slots:
+        items:
+          $ref: '#/definitions/models.Slot'
+        type: array
+    type: object
+  response.InlineResponse2002:
+    properties:
+      bookings:
+        items:
+          $ref: '#/definitions/models.Booking'
+        type: array
+      pagination:
+        $ref: '#/definitions/body.Pagination'
+    type: object
+  response.InlineResponse2003:
+    properties:
+      bookings:
+        items:
+          $ref: '#/definitions/models.Booking'
+        type: array
+    type: object
+  response.InlineResponse2011:
+    properties:
+      room:
+        $ref: '#/definitions/models.Room'
+    type: object
+  response.InlineResponse2013:
+    properties:
+      booking:
+        $ref: '#/definitions/models.Booking'
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: This is a sample server.
+  title: Swagger Example API
+  version: 3.0.3
+paths:
+  /bookings/{bookingId}/cancel:
+    post:
+      consumes:
+      - application/json
+      description: 'Отменяет бронь. Идемпотентна: повторный вызов на отменённой брони
+        возвращает 200. Только своя бронь.'
+      parameters:
+      - description: Идентификатор брони
+        format: uuid
+        in: path
+        name: bookingId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Бронь отменена (или уже отменена)
+          schema:
+            $ref: '#/definitions/models.Booking'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "403":
+          description: Не своя бронь
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "404":
+          description: Бронь не найдена
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Отменить бронь
+      tags:
+      - Bookings
+  /bookings/create:
+    post:
+      consumes:
+      - application/json
+      description: Создаёт бронь на указанный слот. Доступно только для user. userId
+        берётся из JWT. Не допускаются слоты в прошлом.
+      parameters:
+      - description: Данные брони
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/body.BookingsCreateBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Бронь создана
+          schema:
+            $ref: '#/definitions/response.InlineResponse2013'
+        "400":
+          description: Слот в прошлом или некорректный slotId
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "403":
+          description: Требуется роль user
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "404":
+          description: Слот не найден
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "409":
+          description: Слот уже занят
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать бронь на слот
+      tags:
+      - Bookings
+  /bookings/list:
+    get:
+      consumes:
+      - application/json
+      description: Возвращает все брони с поддержкой пагинации. Доступно только для
+        admin.
+      parameters:
+      - default: 1
+        description: Номер страницы (по умолчанию 1)
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Количество записей на странице (по умолчанию 20, максимум 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Список броней с пагинацией
+          schema:
+            $ref: '#/definitions/response.InlineResponse2002'
+        "400":
+          description: Некорректные параметры пагинации
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "403":
+          description: Требуется роль admin
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список всех броней с пагинацией
+      tags:
+      - Bookings
+  /bookings/my:
+    get:
+      consumes:
+      - application/json
+      description: Возвращает брони пользователя, чей ID содержится в JWT. Только
+        будущие брони (start >= now).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Список броней текущего пользователя
+          schema:
+            $ref: '#/definitions/response.InlineResponse2003'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "403":
+          description: Требуется роль user
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список броней текущего пользователя
+      tags:
+      - Bookings
+  /dummyLogin:
+    post:
+      consumes:
+      - application/json
+      description: Выдаёт тестовый JWT для указанной роли (admin / user). Фиксированные
+        UUID для каждой роли. Обязательный эндпоинт.
+      parameters:
+      - description: Роль пользователя (admin или user)
+        in: body
+        name: role
+        required: true
+        schema:
+          $ref: '#/definitions/body.DummyLoginBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Тестовый токен
+          schema:
+            $ref: '#/definitions/models.Token'
+        "400":
+          description: Недопустимое значение роли
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      summary: Получить тестовый JWT по роли
+      tags:
+      - Auth
+  /login:
+    post:
+      consumes:
+      - application/json
+      description: Авторизует пользователя по email и паролю, возвращает JWT. Дополнительное
+        задание — необязательно.
+      parameters:
+      - description: Логин и пароль
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/body.LoginBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Успешная авторизация
+          schema:
+            $ref: '#/definitions/models.Token'
+        "401":
+          description: Неверные учётные данные
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      summary: Авторизация по email и паролю
+      tags:
+      - Auth
+  /register:
+    post:
+      consumes:
+      - application/json
+      description: Создаёт нового пользователя и возвращает его данные. Дополнительное
+        задание — необязательно.
+      parameters:
+      - description: Данные для регистрации
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/body.RegisterBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Пользователь создан
+          schema:
+            $ref: '#/definitions/models.User'
+        "400":
+          description: Неверный запрос или email уже занят
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      summary: Регистрация пользователя
+      tags:
+      - Auth
+  /rooms/{roomId}/schedule/create:
+    post:
+      consumes:
+      - application/json
+      description: 'Создаёт расписание для переговорки. Доступно только для admin.
+        Можно создать только один раз. Длительность слота — 30 минут. Дни недели:
+        1=Пн, 7=Вс.'
+      parameters:
+      - description: Идентификатор переговорки
+        format: uuid
+        in: path
+        name: roomId
+        required: true
+        type: string
+      - description: Расписание
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.Schedule'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Расписание сохранено
+          schema:
+            $ref: '#/definitions/models.Schedule'
+        "400":
+          description: Неверный запрос (недопустимые дни недели)
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "403":
+          description: Требуется роль admin
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "404":
+          description: Переговорка не найдена
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "409":
+          description: Расписание уже существует
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать расписание переговорки
+      tags:
+      - Schedules
+  /rooms/{roomId}/slots/list:
+    get:
+      consumes:
+      - application/json
+      description: Возвращает свободные слоты для бронирования на указанную дату.
+        Учитывает расписание и активные брони. Пустой список, если расписания нет.
+      parameters:
+      - description: Идентификатор переговорки
+        format: uuid
+        in: path
+        name: roomId
+        required: true
+        type: string
+      - description: 'Дата в формате ISO 8601 (например: 2024-06-10)'
+        format: date
+        in: query
+        name: date
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Список доступных слотов
+          schema:
+            $ref: '#/definitions/response.InlineResponse2001'
+        "400":
+          description: Отсутствует или некорректен параметр date
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "404":
+          description: Переговорка не найдена
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список доступных слотов по переговорке и дате
+      tags:
+      - Slots
+  /rooms/create:
+    post:
+      consumes:
+      - application/json
+      description: Создаёт новую переговорку. Доступно только для admin.
+      parameters:
+      - description: Данные переговорки
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/body.RoomsCreateBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Переговорка создана
+          schema:
+            $ref: '#/definitions/response.InlineResponse2011'
+        "400":
+          description: Неверный запрос
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "403":
+          description: Требуется роль admin
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать переговорку
+      tags:
+      - Rooms
+  /rooms/list:
+    get:
+      consumes:
+      - application/json
+      description: Возвращает список всех доступных переговорок. Доступно для admin
+        и user.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Список переговорок
+          schema:
+            $ref: '#/definitions/response.InlineResponse200'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/errors.ErrorResponse'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/errors.InternalErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список переговорок
+      tags:
+      - Rooms
+swagger: "2.0"
